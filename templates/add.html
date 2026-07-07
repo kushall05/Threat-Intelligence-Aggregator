@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Add Threat{% endblock %}
+
+{% block content %}
+<section class="form-shell">
+    <div class="page-heading compact">
+        <div>
+            <p class="eyebrow">New indicator</p>
+            <h1>Add Threat</h1>
+            <p class="subtle">Capture the source and severity of a suspicious indicator.</p>
+        </div>
+    </div>
+
+    <form method="post" class="panel form-panel">
+        <div class="mb-3">
+            <label for="ip" class="form-label">IP Address</label>
+            <input id="ip" type="text" name="ip" class="form-control" placeholder="192.168.1.10" value="{{ threat.ip if threat else '' }}" required autofocus>
+        </div>
+
+        <div class="mb-3">
+            <label for="threat_type" class="form-label">Threat Type</label>
+            <input id="threat_type" type="text" name="threat_type" class="form-control" placeholder="Malware" value="{{ threat.threat_type if threat else '' }}" required>
+        </div>
+
+        <div class="mb-4">
+            <label for="severity" class="form-label">Severity</label>
+            <select id="severity" name="severity" class="form-select">
+                {% for severity in severities %}
+                    <option value="{{ severity }}" {% if threat and threat.severity == severity %}selected{% endif %}>{{ severity }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-actions">
+            <a href="{{ url_for('index') }}" class="btn btn-outline-light">Cancel</a>
+            <button class="btn btn-success" type="submit">Save Threat</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Threat{% endblock %}
+
+{% block content %}
+<section class="form-shell">
+    <div class="page-heading compact">
+        <div>
+            <p class="eyebrow">Update indicator</p>
+            <h1>Edit Threat</h1>
+            <p class="subtle">Keep the feed accurate as intelligence changes.</p>
+        </div>
+    </div>
+
+    <form method="post" class="panel form-panel">
+        <div class="mb-3">
+            <label for="ip" class="form-label">IP Address</label>
+            <input id="ip" type="text" name="ip" value="{{ threat.ip }}" class="form-control" required autofocus>
+        </div>
+
+        <div class="mb-3">
+            <label for="threat_type" class="form-label">Threat Type</label>
+            <input id="threat_type" type="text" name="threat_type" value="{{ threat.threat_type }}" class="form-control" required>
+        </div>
+
+        <div class="mb-4">
+            <label for="severity" class="form-label">Severity</label>
+            <select id="severity" name="severity" class="form-select">
+                {% for severity in severities %}
+                    <option value="{{ severity }}" {% if threat.severity == severity %}selected{% endif %}>{{ severity }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-actions">
+            <a href="{{ url_for('index') }}" class="btn btn-outline-light">Cancel</a>
+            <button class="btn btn-warning" type="submit">Update Threat</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

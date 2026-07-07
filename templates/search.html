@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Search Threats{% endblock %}
+
+{% block content %}
+<section class="page-heading compact">
+    <div>
+        <p class="eyebrow">Threat lookup</p>
+        <h1>Search Threats</h1>
+        <p class="subtle">Find indicators by IP address, threat type, or severity.</p>
+    </div>
+</section>
+
+<section class="panel">
+    <form method="get" class="search-bar">
+        <input type="search" name="keyword" class="form-control" value="{{ keyword }}" placeholder="Search IP, threat type, or severity" autofocus>
+        <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+
+    {% if searched and threats %}
+        <div class="table-responsive mt-4">
+            <table class="table align-middle threat-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>IP Address</th>
+                        <th>Threat Type</th>
+                        <th>Severity</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for threat in threats %}
+                    <tr>
+                        <td class="muted">#{{ threat.id }}</td>
+                        <td><code>{{ threat.ip }}</code></td>
+                        <td>{{ threat.threat_type }}</td>
+                        <td>
+                            <span class="severity severity-{{ threat.severity|lower }}">
+                                {{ threat.severity }}
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <a href="{{ url_for('edit', id=threat.id) }}" class="btn btn-outline-light btn-sm">Edit</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% elif searched %}
+        <div class="empty-state">
+            <h3>No matches found</h3>
+            <p>Try a different IP, threat type, or severity.</p>
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <h3>Ready to search</h3>
+            <p>Enter a keyword to look across the threat feed.</p>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

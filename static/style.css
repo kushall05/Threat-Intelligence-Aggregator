@@ -133,7 +133,7 @@ h2 {
 
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 1rem;
     margin-bottom: 1.25rem;
 }
@@ -152,6 +152,14 @@ h2 {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    color: var(--text);
+    transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.stat-card:hover {
+    color: var(--text);
+    border-color: #3e516f;
+    transform: translateY(-2px);
 }
 
 .stat-card span {
@@ -180,6 +188,10 @@ h2 {
     border-top: 3px solid var(--green);
 }
 
+.stat-card.active {
+    border-top: 3px solid #9b8cff;
+}
+
 .panel {
     padding: 1.25rem;
 }
@@ -190,6 +202,77 @@ h2 {
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 0.75rem;
+}
+
+.insight-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.insight-panel h2 {
+    margin-bottom: 1rem;
+}
+
+.bar-row {
+    display: grid;
+    grid-template-columns: 92px 1fr 36px;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 34px;
+    color: var(--text);
+}
+
+.bar-row:hover {
+    color: var(--text);
+}
+
+.bar-row span {
+    color: var(--muted);
+    font-size: 0.86rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bar-row strong {
+    text-align: right;
+}
+
+.bar-track {
+    height: 9px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.bar-fill {
+    min-width: 4px;
+    height: 100%;
+    border-radius: inherit;
+}
+
+.severity-fill-high {
+    background: var(--red);
+}
+
+.severity-fill-medium {
+    background: var(--amber);
+}
+
+.severity-fill-low,
+.status-fill-active {
+    background: var(--green);
+}
+
+.status-fill-monitoring,
+.source-fill {
+    background: var(--blue);
+}
+
+.status-fill-resolved {
+    background: var(--muted);
 }
 
 .threat-table {
@@ -236,9 +319,67 @@ h2 {
     background: rgba(35, 196, 131, 0.18);
 }
 
+.status-pill {
+    min-width: 92px;
+    display: inline-flex;
+    justify-content: center;
+    border-radius: 999px;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.status-active {
+    color: #c8f7e0;
+    background: rgba(35, 196, 131, 0.16);
+}
+
+.status-monitoring {
+    color: #cfe1ff;
+    background: rgba(79, 140, 255, 0.18);
+}
+
+.status-resolved {
+    color: #d7dce6;
+    background: rgba(159, 176, 199, 0.14);
+}
+
+.status-select {
+    min-width: 116px;
+    border: 0;
+    border-radius: 999px;
+    padding: 0.38rem 0.75rem;
+    color: var(--text);
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.status-select:focus {
+    outline: 2px solid rgba(255, 255, 255, 0.2);
+    outline-offset: 2px;
+}
+
+.copy-ip {
+    border: 0;
+    padding: 0;
+    background: transparent;
+}
+
+.copy-ip code {
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.copy-ip:hover code,
+.copy-ip.copied code {
+    border-color: rgba(35, 196, 131, 0.5);
+    background: rgba(35, 196, 131, 0.16);
+}
+
 .row-actions,
 .form-actions,
-.search-bar {
+.search-bar,
+.filter-actions,
+.results-toolbar {
     display: flex;
     gap: 0.65rem;
 }
@@ -259,6 +400,118 @@ h2 {
 
 .form-actions {
     justify-content: flex-end;
+}
+
+.filter-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr 1fr auto;
+    gap: 0.85rem;
+    align-items: end;
+    margin-bottom: 1.25rem;
+}
+
+.filter-actions,
+.results-toolbar {
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.results-toolbar {
+    margin-top: 1.25rem;
+}
+
+.pagination-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+}
+
+.page-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.page-count {
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+
+.detail-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 1rem;
+    max-width: 980px;
+    margin: 0 auto;
+}
+
+.detail-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.detail-title-row > div {
+    display: grid;
+    gap: 0.45rem;
+}
+
+.detail-ip code {
+    font-size: 1.1rem;
+}
+
+.detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0 0 1.25rem;
+}
+
+.detail-grid div,
+.notes-box {
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.025);
+}
+
+.detail-grid dt {
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+}
+
+.detail-grid dd {
+    margin: 0;
+}
+
+.notes-box p {
+    color: var(--muted);
+    margin-bottom: 0;
+    white-space: pre-wrap;
+}
+
+.action-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    align-self: start;
+}
+
+.action-panel form,
+.action-panel .btn {
+    width: 100%;
+}
+
+.action-panel button {
+    width: 100%;
 }
 
 .search-bar {
@@ -318,22 +571,32 @@ h2 {
 }
 
 @media (max-width: 900px) {
-    .stats-grid {
+    .stats-grid,
+    .filter-grid,
+    .insight-grid,
+    .detail-layout {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .detail-main {
+        grid-column: 1 / -1;
     }
 }
 
 @media (max-width: 640px) {
     .app-nav-inner,
     .page-heading,
-    .search-bar {
+    .search-bar,
+    .results-toolbar {
         align-items: stretch;
         flex-direction: column;
     }
 
     .nav-actions,
     .form-actions,
-    .row-actions {
+    .row-actions,
+    .filter-actions,
+    .results-toolbar {
         justify-content: stretch;
     }
 
@@ -341,12 +604,28 @@ h2 {
     .form-actions .btn,
     .form-actions button,
     .row-actions .btn,
-    .row-actions button {
+    .row-actions button,
+    .filter-actions .btn,
+    .filter-actions button,
+    .results-toolbar .btn {
         flex: 1;
     }
 
     .stats-grid {
         grid-template-columns: 1fr;
+    }
+
+    .filter-grid,
+    .insight-grid,
+    .detail-layout,
+    .detail-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .pagination-bar,
+    .page-actions {
+        align-items: stretch;
+        flex-direction: column;
     }
 
     .panel {

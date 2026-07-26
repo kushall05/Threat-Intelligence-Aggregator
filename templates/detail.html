@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Threat Details{% endblock %}
+
+{% block content %}
+<section class="page-heading compact">
+    <div>
+        <p class="eyebrow">Threat record</p>
+        <h1>{{ threat.threat_type }}</h1>
+        <p class="subtle">Review the full indicator context and update investigation status.</p>
+    </div>
+</section>
+
+<section class="detail-layout">
+    <div class="panel detail-main">
+        <div class="detail-title-row">
+            <div>
+                <span class="muted">IP Address</span>
+                <button class="copy-ip detail-ip" type="button" data-copy="{{ threat.ip }}" title="Copy IP address">
+                    <code>{{ threat.ip }}</code>
+                </button>
+            </div>
+            <span class="severity severity-{{ threat.severity|lower }}">{{ threat.severity }}</span>
+        </div>
+
+        <dl class="detail-grid">
+            <div>
+                <dt>Source</dt>
+                <dd>{{ threat.source }}</dd>
+            </div>
+            <div>
+                <dt>Status</dt>
+                <dd>
+                    <form action="{{ url_for('update_status', id=threat.id) }}" method="post">
+                        <select name="status" class="status-select status-{{ threat.status|lower }}" onchange="this.form.submit()">
+                            {% for status in statuses %}
+                                <option value="{{ status }}" {% if threat.status == status %}selected{% endif %}>{{ status }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                </dd>
+            </div>
+            <div>
+                <dt>Created</dt>
+                <dd>{{ threat.created_at }}</dd>
+            </div>
+            <div>
+                <dt>Updated</dt>
+                <dd>{{ threat.updated_at }}</dd>
+            </div>
+        </dl>
+
+        <div class="notes-box">
+            <h2>Notes</h2>
+            <p>{{ threat.notes if threat.notes else 'No investigation notes added yet.' }}</p>
+        </div>
+    </div>
+
+    <aside class="panel action-panel">
+        <h2>Actions</h2>
+        <a href="{{ url_for('edit', id=threat.id) }}" class="btn btn-warning">Edit Threat</a>
+        <a href="{{ url_for('index', keyword=threat.ip) }}" class="btn btn-outline-light">Find Similar</a>
+        <form action="{{ url_for('delete', id=threat.id) }}" method="post" onsubmit="return confirm('Delete this threat?')">
+            <button class="btn btn-danger" type="submit">Delete Threat</button>
+        </form>
+        <a href="{{ url_for('index') }}" class="btn btn-outline-light">Back to Dashboard</a>
+    </aside>
+</section>
+{% endblock %}

@@ -16,6 +16,7 @@
             </a>
             <div class="nav-actions">
                 <a href="{{ url_for('search') }}" class="btn btn-outline-light btn-sm">Search</a>
+                <a href="{{ url_for('export_csv', **request.args) }}" class="btn btn-outline-light btn-sm">Export CSV</a>
                 <a href="{{ url_for('add') }}" class="btn btn-success btn-sm">Add Threat</a>
             </div>
         </div>
@@ -36,5 +37,6 @@
 
         {% block content %}{% endblock %}
     </main>
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

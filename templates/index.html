@@ -10,21 +10,66 @@
 </section>
 
 <section class="stats-grid" aria-label="Threat summary">
-    <div class="stat-card total">
+    <a class="stat-card total" href="{{ url_for('index') }}">
         <span>Total Threats</span>
         <strong>{{ total }}</strong>
-    </div>
-    <div class="stat-card high">
+    </a>
+    <a class="stat-card high" href="{{ url_for('index', severity='High') }}">
         <span>High</span>
         <strong>{{ high }}</strong>
-    </div>
-    <div class="stat-card medium">
+    </a>
+    <a class="stat-card medium" href="{{ url_for('index', severity='Medium') }}">
         <span>Medium</span>
         <strong>{{ medium }}</strong>
-    </div>
-    <div class="stat-card low">
+    </a>
+    <a class="stat-card low" href="{{ url_for('index', severity='Low') }}">
         <span>Low</span>
         <strong>{{ low }}</strong>
+    </a>
+    <a class="stat-card active" href="{{ url_for('index', status='Active') }}">
+        <span>Active</span>
+        <strong>{{ active }}</strong>
+    </a>
+</section>
+
+<section class="insight-grid" aria-label="Threat insights">
+    <div class="panel insight-panel">
+        <h2>Severity Mix</h2>
+        {% for item in severity_breakdown %}
+            <a class="bar-row" href="{{ url_for('index', severity=item.label) }}">
+                <span>{{ item.label }}</span>
+                <div class="bar-track">
+                    <div class="bar-fill severity-fill-{{ item.label|lower }}" style="width: {{ (item.count / chart_max * 100)|round(0, 'floor') }}%"></div>
+                </div>
+                <strong>{{ item.count }}</strong>
+            </a>
+        {% endfor %}
+    </div>
+
+    <div class="panel insight-panel">
+        <h2>Status</h2>
+        {% for item in status_breakdown %}
+            <a class="bar-row" href="{{ url_for('index', status=item.label) }}">
+                <span>{{ item.label }}</span>
+                <div class="bar-track">
+                    <div class="bar-fill status-fill-{{ item.label|lower }}" style="width: {{ (item.count / chart_max * 100)|round(0, 'floor') }}%"></div>
+                </div>
+                <strong>{{ item.count }}</strong>
+            </a>
+        {% endfor %}
+    </div>
+
+    <div class="panel insight-panel">
+        <h2>Top Sources</h2>
+        {% for item in source_breakdown %}
+            <a class="bar-row" href="{{ url_for('index', source=item.label) }}">
+                <span>{{ item.label }}</span>
+                <div class="bar-track">
+                    <div class="bar-fill source-fill" style="width: {{ (item.count / chart_max * 100)|round(0, 'floor') }}%"></div>
+                </div>
+                <strong>{{ item.count }}</strong>
+            </a>
+        {% endfor %}
     </div>
 </section>
 
@@ -32,9 +77,47 @@
     <div class="panel-header">
         <div>
             <h2>Threat Feed</h2>
-            <p class="subtle">Sorted by severity, with newest records first.</p>
+            <p class="subtle">Filter by keyword, severity, source, and status.</p>
         </div>
+        <a href="{{ url_for('export_csv', **request.args) }}" class="btn btn-outline-light btn-sm">Export CSV</a>
     </div>
+
+    <form method="get" class="filter-grid">
+        <div>
+            <label for="keyword" class="form-label">Keyword</label>
+            <input id="keyword" type="search" name="keyword" class="form-control" value="{{ filters.keyword }}" placeholder="IP, type, source, notes">
+        </div>
+
+        <div>
+            <label for="severity" class="form-label">Severity</label>
+            <select id="severity" name="severity" class="form-select">
+                <option value="">All severities</option>
+                {% for severity in severities %}
+                    <option value="{{ severity }}" {% if filters.severity == severity %}selected{% endif %}>{{ severity }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div>
+            <label for="status" class="form-label">Status</label>
+            <select id="status" name="status" class="form-select">
+                <option value="">All statuses</option>
+                {% for status in statuses %}
+                    <option value="{{ status }}" {% if filters.status == status %}selected{% endif %}>{{ status }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div>
+            <label for="source" class="form-label">Source</label>
+            <input id="source" type="search" name="source" class="form-control" value="{{ filters.source }}" placeholder="Manual, OSINT">
+        </div>
+
+        <div class="filter-actions">
+            <a href="{{ url_for('index') }}" class="btn btn-outline-light">Reset</a>
+            <button class="btn btn-primary" type="submit">Apply</button>
+        </div>
+    </form>
 
     {% if threats %}
         <div class="table-responsive">
@@ -45,6 +128,9 @@
                         <th>IP Address</th>
                         <th>Threat Type</th>
                         <th>Severity</th>
+                        <th>Source</th>
+                        <th>Status</th>
+                        <th>Added</th>
                         <th class="text-end">Actions</th>
                     </tr>
                 </thead>
@@ -52,15 +138,31 @@
                     {% for threat in threats %}
                     <tr>
                         <td class="muted">#{{ threat.id }}</td>
-                        <td><code>{{ threat.ip }}</code></td>
+                        <td>
+                            <button class="copy-ip" type="button" data-copy="{{ threat.ip }}" title="Copy IP address">
+                                <code>{{ threat.ip }}</code>
+                            </button>
+                        </td>
                         <td>{{ threat.threat_type }}</td>
                         <td>
                             <span class="severity severity-{{ threat.severity|lower }}">
                                 {{ threat.severity }}
                             </span>
                         </td>
+                        <td>{{ threat.source }}</td>
+                        <td>
+                            <form action="{{ url_for('update_status', id=threat.id) }}" method="post">
+                                <select name="status" class="status-select status-{{ threat.status|lower }}" onchange="this.form.submit()" aria-label="Update status for {{ threat.ip }}">
+                                    {% for status in statuses %}
+                                        <option value="{{ status }}" {% if threat.status == status %}selected{% endif %}>{{ status }}</option>
+                                    {% endfor %}
+                                </select>
+                            </form>
+                        </td>
+                        <td class="muted">{{ threat.created_at[:10] }}</td>
                         <td>
                             <div class="row-actions">
+                                <a href="{{ url_for('detail', id=threat.id) }}" class="btn btn-primary btn-sm">View</a>
                                 <a href="{{ url_for('edit', id=threat.id) }}" class="btn btn-outline-light btn-sm">Edit</a>
                                 <form action="{{ url_for('delete', id=threat.id) }}" method="post" onsubmit="return confirm('Delete this threat?')">
                                     <button class="btn btn-danger btn-sm" type="submit">Delete</button>
@@ -71,6 +173,24 @@
                     {% endfor %}
                 </tbody>
             </table>
+        </div>
+        <div class="pagination-bar">
+            <span class="subtle">
+                Showing {{ threats|length }} of {{ pagination.filtered_total }} result{{ '' if pagination.filtered_total == 1 else 's' }}
+            </span>
+            <div class="page-actions">
+                {% if pagination.has_prev %}
+                    <a class="btn btn-outline-light btn-sm" href="{{ url_for('index', keyword=filters.keyword, severity=filters.severity, status=filters.status, source=filters.source, page=pagination.prev_page) }}">Previous</a>
+                {% else %}
+                    <button class="btn btn-outline-light btn-sm" disabled>Previous</button>
+                {% endif %}
+                <span class="page-count">Page {{ pagination.page }} of {{ pagination.total_pages }}</span>
+                {% if pagination.has_next %}
+                    <a class="btn btn-outline-light btn-sm" href="{{ url_for('index', keyword=filters.keyword, severity=filters.severity, status=filters.status, source=filters.source, page=pagination.next_page) }}">Next</a>
+                {% else %}
+                    <button class="btn btn-outline-light btn-sm" disabled>Next</button>
+                {% endif %}
+            </div>
         </div>
     {% else %}
         <div class="empty-state">

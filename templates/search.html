@@ -7,17 +7,54 @@
     <div>
         <p class="eyebrow">Threat lookup</p>
         <h1>Search Threats</h1>
-        <p class="subtle">Find indicators by IP address, threat type, or severity.</p>
+        <p class="subtle">Find indicators by IP address, threat type, severity, source, status, or notes.</p>
     </div>
 </section>
 
 <section class="panel">
-    <form method="get" class="search-bar">
-        <input type="search" name="keyword" class="form-control" value="{{ keyword }}" placeholder="Search IP, threat type, or severity" autofocus>
-        <button class="btn btn-primary" type="submit">Search</button>
+    <form method="get" class="filter-grid">
+        <div>
+            <label for="keyword" class="form-label">Keyword</label>
+            <input id="keyword" type="search" name="keyword" class="form-control" value="{{ filters.keyword }}" placeholder="Search feed" autofocus>
+        </div>
+
+        <div>
+            <label for="severity" class="form-label">Severity</label>
+            <select id="severity" name="severity" class="form-select">
+                <option value="">All severities</option>
+                {% for severity in severities %}
+                    <option value="{{ severity }}" {% if filters.severity == severity %}selected{% endif %}>{{ severity }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div>
+            <label for="status" class="form-label">Status</label>
+            <select id="status" name="status" class="form-select">
+                <option value="">All statuses</option>
+                {% for status in statuses %}
+                    <option value="{{ status }}" {% if filters.status == status %}selected{% endif %}>{{ status }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div>
+            <label for="source" class="form-label">Source</label>
+            <input id="source" type="search" name="source" class="form-control" value="{{ filters.source }}" placeholder="Manual, OSINT">
+        </div>
+
+        <div class="filter-actions">
+            <a href="{{ url_for('search') }}" class="btn btn-outline-light">Reset</a>
+            <button class="btn btn-primary" type="submit">Search</button>
+        </div>
     </form>
 
     {% if searched and threats %}
+        <div class="results-toolbar">
+            <span class="subtle">{{ threats|length }} result{{ '' if threats|length == 1 else 's' }} found</span>
+            <a href="{{ url_for('export_csv', **request.args) }}" class="btn btn-outline-light btn-sm">Export Results</a>
+        </div>
+
         <div class="table-responsive mt-4">
             <table class="table align-middle threat-table">
                 <thead>
@@ -26,6 +63,9 @@
                         <th>IP Address</th>
                         <th>Threat Type</th>
                         <th>Severity</th>
+                        <th>Source</th>
+                        <th>Status</th>
+                        <th>Added</th>
                         <th class="text-end">Action</th>
                     </tr>
                 </thead>
@@ -33,15 +73,33 @@
                     {% for threat in threats %}
                     <tr>
                         <td class="muted">#{{ threat.id }}</td>
-                        <td><code>{{ threat.ip }}</code></td>
+                        <td>
+                            <button class="copy-ip" type="button" data-copy="{{ threat.ip }}" title="Copy IP address">
+                                <code>{{ threat.ip }}</code>
+                            </button>
+                        </td>
                         <td>{{ threat.threat_type }}</td>
                         <td>
                             <span class="severity severity-{{ threat.severity|lower }}">
                                 {{ threat.severity }}
                             </span>
                         </td>
+                        <td>{{ threat.source }}</td>
+                        <td>
+                            <form action="{{ url_for('update_status', id=threat.id) }}" method="post">
+                                <select name="status" class="status-select status-{{ threat.status|lower }}" onchange="this.form.submit()" aria-label="Update status for {{ threat.ip }}">
+                                    {% for status in statuses %}
+                                        <option value="{{ status }}" {% if threat.status == status %}selected{% endif %}>{{ status }}</option>
+                                    {% endfor %}
+                                </select>
+                            </form>
+                        </td>
+                        <td class="muted">{{ threat.created_at[:10] }}</td>
                         <td class="text-end">
-                            <a href="{{ url_for('edit', id=threat.id) }}" class="btn btn-outline-light btn-sm">Edit</a>
+                            <div class="row-actions">
+                                <a href="{{ url_for('detail', id=threat.id) }}" class="btn btn-primary btn-sm">View</a>
+                                <a href="{{ url_for('edit', id=threat.id) }}" class="btn btn-outline-light btn-sm">Edit</a>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}

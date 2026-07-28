@@ -25,6 +25,17 @@
 
         <dl class="detail-grid">
             <div>
+                <dt>Country / Location</dt>
+                <dd>
+                    <span class="flag-icon fs-5 me-1">{{ get_flag_emoji(threat.country_code) }}</span>
+                    <strong>{{ threat.country }}</strong> (<code>{{ threat.country_code }}</code>)
+                </dd>
+            </div>
+            <div>
+                <dt>ISP / Network</dt>
+                <dd><code>{{ threat.isp }}</code></dd>
+            </div>
+            <div>
                 <dt>Source</dt>
                 <dd>{{ threat.source }}</dd>
             </div>
@@ -58,11 +69,18 @@
 
     <aside class="panel action-panel">
         <h2>Actions</h2>
-        <a href="{{ url_for('edit', id=threat.id) }}" class="btn btn-warning">Edit Threat</a>
+        {% if current_user %}
+            <form action="{{ url_for('enrich', id=threat.id) }}" method="post" class="w-100 mb-2">
+                <button type="submit" class="btn btn-info w-100">⚡ Enrich Live GeoIP</button>
+            </form>
+            <a href="{{ url_for('edit', id=threat.id) }}" class="btn btn-warning">Edit Threat</a>
+        {% endif %}
         <a href="{{ url_for('index', keyword=threat.ip) }}" class="btn btn-outline-light">Find Similar</a>
-        <form action="{{ url_for('delete', id=threat.id) }}" method="post" onsubmit="return confirm('Delete this threat?')">
-            <button class="btn btn-danger" type="submit">Delete Threat</button>
-        </form>
+        {% if current_user %}
+            <form action="{{ url_for('delete', id=threat.id) }}" method="post" onsubmit="return confirm('Delete this threat?')">
+                <button class="btn btn-danger" type="submit">Delete Threat</button>
+            </form>
+        {% endif %}
         <a href="{{ url_for('index') }}" class="btn btn-outline-light">Back to Dashboard</a>
     </aside>
 </section>

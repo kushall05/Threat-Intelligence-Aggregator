@@ -1,10 +1,12 @@
 import sqlite3
+from werkzeug.security import generate_password_hash
 
 conn = sqlite3.connect("database.db")
 conn.row_factory = sqlite3.Row
 
 cursor = conn.cursor()
 
+# 1. Threats Table
 cursor.execute(
     """
     CREATE TABLE IF NOT EXISTS threats(
@@ -14,9 +16,25 @@ cursor.execute(
         severity TEXT NOT NULL,
         source TEXT NOT NULL DEFAULT 'Manual',
         status TEXT NOT NULL DEFAULT 'Active',
+        country TEXT NOT NULL DEFAULT 'Unknown',
+        country_code TEXT NOT NULL DEFAULT 'XX',
+        isp TEXT NOT NULL DEFAULT 'Unknown ISP',
         notes TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+    """
+)
+
+# 2. Users Table
+cursor.execute(
+    """
+    CREATE TABLE IF NOT EXISTS users(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'Analyst',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
     """
 )
@@ -25,6 +43,9 @@ columns = {row["name"] for row in cursor.execute("PRAGMA table_info(threats)").f
 migrations = {
     "source": "ALTER TABLE threats ADD COLUMN source TEXT NOT NULL DEFAULT 'Manual'",
     "status": "ALTER TABLE threats ADD COLUMN status TEXT NOT NULL DEFAULT 'Active'",
+    "country": "ALTER TABLE threats ADD COLUMN country TEXT NOT NULL DEFAULT 'Unknown'",
+    "country_code": "ALTER TABLE threats ADD COLUMN country_code TEXT NOT NULL DEFAULT 'XX'",
+    "isp": "ALTER TABLE threats ADD COLUMN isp TEXT NOT NULL DEFAULT 'Unknown ISP'",
     "notes": "ALTER TABLE threats ADD COLUMN notes TEXT NOT NULL DEFAULT ''",
     "created_at": "ALTER TABLE threats ADD COLUMN created_at TEXT NOT NULL DEFAULT ''",
     "updated_at": "ALTER TABLE threats ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''",
@@ -40,17 +61,30 @@ cursor.execute("CREATE INDEX IF NOT EXISTS idx_threats_created_at ON threats(cre
 cursor.execute("UPDATE threats SET created_at=CURRENT_TIMESTAMP WHERE created_at=''")
 cursor.execute("UPDATE threats SET updated_at=created_at WHERE updated_at=''")
 
+# Default Admin User Seeding
+user_count = cursor.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+if user_count == 0:
+    cursor.execute(
+        "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
+        ("admin", generate_password_hash("admin123"), "Admin")
+    )
+    cursor.execute(
+        "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
+        ("analyst", generate_password_hash("analyst123"), "Analyst")
+    )
+
+# Sample Threats Seeding
 sample_data = [
-    ("192.168.1.10", "Malware", "High", "Internal", "Active", "Suspicious internal host beaconing to unknown endpoints."),
-    ("8.8.8.8", "Phishing", "Medium", "OSINT", "Monitoring", "Reported in a phishing infrastructure watchlist."),
-    ("10.0.0.5", "Ransomware", "High", "Manual", "Active", "Endpoint showed ransomware-like file activity."),
-    ("1.1.1.1", "Botnet", "Low", "OSINT", "Monitoring", "Seen in older botnet enrichment data."),
-    ("172.16.5.4", "Trojan", "Medium", "Internal", "Active", "Flagged by endpoint telemetry."),
-    ("192.168.15.22", "Spyware", "High", "Manual", "Active", "Credential access behavior requires review."),
-    ("203.0.113.1", "DDoS", "High", "AbuseIPDB", "Monitoring", "High-volume traffic source reported externally."),
-    ("198.51.100.8", "Rootkit", "Medium", "VirusTotal", "Monitoring", "Multiple detections from reputation source."),
-    ("45.33.32.1", "Keylogger", "Low", "OSINT", "Low-confidence indicator from open source feed."),
-    ("192.0.2.15", "Adware", "Low", "Manual", "Resolved", "Cleaned and kept for historical reporting."),
+    ("192.168.1.10", "Malware", "High", "Internal", "Active", "Internal Network", "IN", "Private Subnet", "Suspicious internal host beaconing to unknown endpoints."),
+    ("8.8.8.8", "Phishing", "Medium", "OSINT", "Monitoring", "United States", "US", "Google LLC", "Reported in a phishing infrastructure watchlist."),
+    ("10.0.0.5", "Ransomware", "High", "Manual", "Active", "Internal Network", "IN", "Private Subnet", "Endpoint showed ransomware-like file activity."),
+    ("1.1.1.1", "Botnet", "Low", "OSINT", "Monitoring", "Australia", "AU", "Cloudflare, Inc.", "Seen in older botnet enrichment data."),
+    ("172.16.5.4", "Trojan", "Medium", "Internal", "Active", "Internal Network", "IN", "Private Subnet", "Flagged by endpoint telemetry."),
+    ("192.168.15.22", "Spyware", "High", "Manual", "Active", "Internal Network", "IN", "Private Subnet", "Credential access behavior requires review."),
+    ("203.0.113.1", "DDoS", "High", "AbuseIPDB", "Monitoring", "Germany", "DE", "Example Telecom", "High-volume traffic source reported externally."),
+    ("198.51.100.8", "Rootkit", "Medium", "VirusTotal", "Monitoring", "Netherlands", "NL", "Host Provider BV", "Multiple detections from reputation source."),
+    ("45.33.32.1", "Keylogger", "Low", "OSINT", "Active", "United States", "US", "Linode LLC", "Low-confidence indicator from open source feed."),
+    ("192.0.2.15", "Adware", "Low", "Manual", "Resolved", "United States", "US", "TEST-NET-1", "Cleaned and kept for historical reporting."),
 ]
 
 existing_count = cursor.execute("SELECT COUNT(*) FROM threats").fetchone()[0]
@@ -58,14 +92,19 @@ existing_count = cursor.execute("SELECT COUNT(*) FROM threats").fetchone()[0]
 if existing_count == 0:
     cursor.executemany(
         """
-        INSERT INTO threats(ip, threat_type, severity, source, status, notes)
-        VALUES(?,?,?,?,?,?)
+        INSERT INTO threats(ip, threat_type, severity, source, status, country, country_code, isp, notes)
+        VALUES(?,?,?,?,?,?,?,?,?)
         """,
         sample_data
     )
+else:
+    # Update default values for pre-existing records if XX
+    cursor.execute("UPDATE threats SET country='United States', country_code='US', isp='Google LLC' WHERE ip='8.8.8.8' AND country_code='XX'")
+    cursor.execute("UPDATE threats SET country='Australia', country_code='AU', isp='Cloudflare, Inc.' WHERE ip='1.1.1.1' AND country_code='XX'")
+    cursor.execute("UPDATE threats SET country='United States', country_code='US', isp='Linode LLC' WHERE ip='45.33.32.1' AND country_code='XX'")
 
 conn.commit()
-
 conn.close()
 
-print("Database Ready!")
+print("Database Ready with Users & GeoIP Schema!")
+

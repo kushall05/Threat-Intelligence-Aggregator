@@ -61,6 +61,7 @@
                     <tr>
                         <th>ID</th>
                         <th>IP Address</th>
+                        <th>Location & ISP</th>
                         <th>Threat Type</th>
                         <th>Severity</th>
                         <th>Source</th>
@@ -77,6 +78,12 @@
                             <button class="copy-ip" type="button" data-copy="{{ threat.ip }}" title="Copy IP address">
                                 <code>{{ threat.ip }}</code>
                             </button>
+                        </td>
+                        <td>
+                            <div class="location-badge" title="{{ threat.country }} ({{ threat.isp }})">
+                                <span class="flag-icon">{{ get_flag_emoji(threat.country_code) }}</span>
+                                <span class="country-name">{{ threat.country }}</span>
+                            </div>
                         </td>
                         <td>{{ threat.threat_type }}</td>
                         <td>
@@ -98,7 +105,9 @@
                         <td class="text-end">
                             <div class="row-actions">
                                 <a href="{{ url_for('detail', id=threat.id) }}" class="btn btn-primary btn-sm">View</a>
-                                <a href="{{ url_for('edit', id=threat.id) }}" class="btn btn-outline-light btn-sm">Edit</a>
+                                {% if current_user %}
+                                    <a href="{{ url_for('edit', id=threat.id) }}" class="btn btn-outline-light btn-sm">Edit</a>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>

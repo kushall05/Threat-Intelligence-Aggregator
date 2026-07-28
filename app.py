@@ -1,14 +1,18 @@
-from ipaddress import ip_address
 import csv
+from functools import wraps
 from io import StringIO
+from ipaddress import ip_address
+import json
 import os
 import re
 import sqlite3
+import urllib.request
 
-from flask import Flask, Response, flash, redirect, render_template, request, url_for
+from flask import Flask, Response, flash, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key")
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key-threat-intel-2026")
 
 DATABASE = "database.db"
 SEVERITIES = ("High", "Medium", "Low")
@@ -19,7 +23,7 @@ THREAT_TYPE_PATTERN = re.compile(r"^[A-Za-z0-9 ._/-]{2,60}$")
 SOURCE_PATTERN = re.compile(r"^[A-Za-z0-9 ._/-]{2,60}$")
 
 
-# Database Connection
+# Database Connection & Schema Setup
 def get_db():
     conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
@@ -37,9 +41,24 @@ def ensure_schema(conn):
             severity TEXT NOT NULL,
             source TEXT NOT NULL DEFAULT 'Manual',
             status TEXT NOT NULL DEFAULT 'Active',
+            country TEXT NOT NULL DEFAULT 'Unknown',
+            country_code TEXT NOT NULL DEFAULT 'XX',
+            isp TEXT NOT NULL DEFAULT 'Unknown ISP',
             notes TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS users(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'Analyst',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
         """
     )
@@ -48,6 +67,9 @@ def ensure_schema(conn):
     migrations = {
         "source": "ALTER TABLE threats ADD COLUMN source TEXT NOT NULL DEFAULT 'Manual'",
         "status": "ALTER TABLE threats ADD COLUMN status TEXT NOT NULL DEFAULT 'Active'",
+        "country": "ALTER TABLE threats ADD COLUMN country TEXT NOT NULL DEFAULT 'Unknown'",
+        "country_code": "ALTER TABLE threats ADD COLUMN country_code TEXT NOT NULL DEFAULT 'XX'",
+        "isp": "ALTER TABLE threats ADD COLUMN isp TEXT NOT NULL DEFAULT 'Unknown ISP'",
         "notes": "ALTER TABLE threats ADD COLUMN notes TEXT NOT NULL DEFAULT ''",
         "created_at": "ALTER TABLE threats ADD COLUMN created_at TEXT NOT NULL DEFAULT ''",
         "updated_at": "ALTER TABLE threats ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''",
@@ -62,9 +84,143 @@ def ensure_schema(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS idx_threats_created_at ON threats(created_at)")
     conn.execute("UPDATE threats SET created_at=CURRENT_TIMESTAMP WHERE created_at=''")
     conn.execute("UPDATE threats SET updated_at=created_at WHERE updated_at=''")
+
+    # Seed default admin user if users table is empty
+    user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    if user_count == 0:
+        conn.execute(
+            "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
+            ("admin", generate_password_hash("admin123"), "Admin")
+        )
+
     conn.commit()
 
 
+# GeoIP Helper Functions
+def lookup_geoip(ip_str):
+    try:
+        ip_obj = ip_address(ip_str)
+        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_reserved:
+            return {"country": "Internal Network", "country_code": "IN", "isp": "Private Subnet"}
+
+        req = urllib.request.Request(
+            f"http://ip-api.com/json/{ip_str}?fields=status,country,countryCode,isp",
+            headers={"User-Agent": "ThreatIntelAggregator/1.0"}
+        )
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            data = json.loads(resp.read().decode())
+            if data.get("status") == "success":
+                return {
+                    "country": data.get("country", "Unknown"),
+                    "country_code": data.get("countryCode", "XX"),
+                    "isp": data.get("isp", "Unknown ISP")
+                }
+    except Exception:
+        pass
+    return {"country": "Unknown", "country_code": "XX", "isp": "Unknown ISP"}
+
+
+def get_flag_emoji(code):
+    if not code or code == "XX" or code == "IN" or len(code) != 2:
+        return "🌐"
+    code = code.upper()
+    return chr(127397 + ord(code[0])) + chr(127397 + ord(code[1]))
+
+
+# Auth Decorator & Context Injection
+def login_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if "user_id" not in session:
+            flash("Please log in to access or modify threat intelligence records.", "warning")
+            return redirect(url_for("login", next=request.url))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+@app.context_processor
+def inject_user_and_helpers():
+    current_user = None
+    if "user_id" in session:
+        current_user = {
+            "id": session.get("user_id"),
+            "username": session.get("username"),
+            "role": session.get("role", "Analyst")
+        }
+    return dict(current_user=current_user, get_flag_emoji=get_flag_emoji)
+
+
+# Authentication Routes
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "").strip()
+
+        conn = get_db()
+        user = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+        conn.close()
+
+        if user and check_password_hash(user["password_hash"], password):
+            session["user_id"] = user["id"]
+            session["username"] = user["username"]
+            session["role"] = user["role"]
+            flash(f"Welcome back, {user['username']}! Logged in successfully.", "success")
+            next_url = request.args.get("next")
+            return redirect(next_url or url_for("index"))
+        else:
+            flash("Invalid username or password.", "danger")
+
+    return render_template("login.html")
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "").strip()
+        confirm_password = request.form.get("confirm_password", "").strip()
+        role = request.form.get("role", "Analyst").strip()
+
+        errors = []
+        if len(username) < 3 or len(username) > 30:
+            errors.append("Username must be between 3 and 30 characters.")
+        if len(password) < 6:
+            errors.append("Password must be at least 6 characters.")
+        if password != confirm_password:
+            errors.append("Passwords do not match.")
+
+        if not errors:
+            conn = get_db()
+            existing = conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
+            if existing:
+                errors.append("Username already taken. Choose another.")
+            else:
+                conn.execute(
+                    "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
+                    (username, generate_password_hash(password), role)
+                )
+                conn.commit()
+                conn.close()
+
+                flash("Account created successfully! You can now log in.", "success")
+                return redirect(url_for("login"))
+            conn.close()
+
+        for error in errors:
+            flash(error, "danger")
+
+    return render_template("register.html")
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    flash("You have been logged out.", "info")
+    return redirect(url_for("index"))
+
+
+# Form Validation & Query Builders
 def validate_threat_form(form):
     ip = form.get("ip", "").strip()
     threat_type = form.get("threat_type", "").strip()
@@ -109,9 +265,9 @@ def build_filter_sql(filters):
     params = []
 
     if filters["keyword"]:
-        clauses.append("(ip LIKE ? OR threat_type LIKE ? OR severity LIKE ? OR source LIKE ? OR status LIKE ? OR notes LIKE ?)")
+        clauses.append("(ip LIKE ? OR threat_type LIKE ? OR severity LIKE ? OR source LIKE ? OR status LIKE ? OR country LIKE ? OR isp LIKE ? OR notes LIKE ?)")
         keyword = f"%{filters['keyword']}%"
-        params.extend([keyword, keyword, keyword, keyword, keyword, keyword])
+        params.extend([keyword, keyword, keyword, keyword, keyword, keyword, keyword, keyword])
 
     if filters["severity"]:
         clauses.append("severity = ?")
@@ -273,6 +429,7 @@ def index():
 
 # Add Threat
 @app.route("/add", methods=["GET", "POST"])
+@login_required
 def add():
     if request.method == "POST":
         threat, errors = validate_threat_form(request.form)
@@ -288,12 +445,14 @@ def add():
                 sources=SOURCES
             ), 400
 
-        conn = get_db()
+        # Live GeoIP lookup on insertion
+        geo = lookup_geoip(threat["ip"])
 
+        conn = get_db()
         conn.execute(
             """
-            INSERT INTO threats(ip, threat_type, severity, source, status, notes)
-            VALUES(?,?,?,?,?,?)
+            INSERT INTO threats(ip, threat_type, severity, source, status, country, country_code, isp, notes)
+            VALUES(?,?,?,?,?,?,?,?,?)
             """,
             (
                 threat["ip"],
@@ -301,14 +460,16 @@ def add():
                 threat["severity"],
                 threat["source"],
                 threat["status"],
+                geo["country"],
+                geo["country_code"],
+                geo["isp"],
                 threat["notes"],
             )
         )
-
         conn.commit()
         conn.close()
 
-        flash("Threat added successfully.", "success")
+        flash(f"Threat indicator {threat['ip']} added and enriched with GeoIP ({geo['country']}).", "success")
         return redirect(url_for("index"))
 
     return render_template(
@@ -320,8 +481,37 @@ def add():
     )
 
 
+# Live GeoIP Enrich Action
+@app.post("/enrich/<int:id>")
+@login_required
+def enrich(id):
+    conn = get_db()
+    threat = conn.execute("SELECT * FROM threats WHERE id=?", (id,)).fetchone()
+
+    if threat is None:
+        conn.close()
+        flash("Threat record not found.", "warning")
+        return redirect(request.referrer or url_for("index"))
+
+    geo = lookup_geoip(threat["ip"])
+    conn.execute(
+        """
+        UPDATE threats
+        SET country=?, country_code=?, isp=?, updated_at=CURRENT_TIMESTAMP
+        WHERE id=?
+        """,
+        (geo["country"], geo["country_code"], geo["isp"], id)
+    )
+    conn.commit()
+    conn.close()
+
+    flash(f"Enriched IP {threat['ip']}: Located in {geo['country']} ({geo['isp']}).", "success")
+    return redirect(request.referrer or url_for("index"))
+
+
 # Delete Threat
 @app.post("/delete/<int:id>")
+@login_required
 def delete(id):
     conn = get_db()
     result = conn.execute("DELETE FROM threats WHERE id=?", (id,))
@@ -330,14 +520,16 @@ def delete(id):
     conn.close()
 
     if result.rowcount:
-        flash("Threat deleted.", "success")
+        flash("Threat record deleted.", "success")
     else:
         flash("Threat not found.", "warning")
 
     return redirect(url_for("index"))
 
 
+# Update Status
 @app.post("/status/<int:id>")
+@login_required
 def update_status(id):
     status = request.form.get("status", "").strip()
 
@@ -368,6 +560,7 @@ def update_status(id):
 
 # Edit Threat
 @app.route("/edit/<int:id>", methods=["GET", "POST"])
+@login_required
 def edit(id):
     conn = get_db()
     threat = conn.execute("SELECT * FROM threats WHERE id=?", (id,)).fetchone()
@@ -392,6 +585,12 @@ def edit(id):
                 sources=SOURCES
             ), 400
 
+        geo = lookup_geoip(updated_threat["ip"]) if updated_threat["ip"] != threat["ip"] else {
+            "country": threat["country"],
+            "country_code": threat["country_code"],
+            "isp": threat["isp"]
+        }
+
         conn.execute(
             """
             UPDATE threats
@@ -400,6 +599,9 @@ def edit(id):
                 severity=?,
                 source=?,
                 status=?,
+                country=?,
+                country_code=?,
+                isp=?,
                 notes=?,
                 updated_at=CURRENT_TIMESTAMP
             WHERE id=?
@@ -410,6 +612,9 @@ def edit(id):
                 updated_threat["severity"],
                 updated_threat["source"],
                 updated_threat["status"],
+                geo["country"],
+                geo["country_code"],
+                geo["isp"],
                 updated_threat["notes"],
                 id,
             )
@@ -418,7 +623,7 @@ def edit(id):
         conn.commit()
         conn.close()
 
-        flash("Threat updated successfully.", "success")
+        flash("Threat record updated successfully.", "success")
         return redirect(url_for("index"))
 
     conn.close()
@@ -468,6 +673,7 @@ def search():
     )
 
 
+# CSV Export
 @app.route("/export")
 def export_csv():
     filters = get_filters()
@@ -478,7 +684,10 @@ def export_csv():
 
     output = StringIO()
     writer = csv.writer(output)
-    writer.writerow(["ID", "IP Address", "Threat Type", "Severity", "Source", "Status", "Notes", "Created At", "Updated At"])
+    writer.writerow([
+        "ID", "IP Address", "Threat Type", "Severity", "Source", "Status",
+        "Country", "Country Code", "ISP / Network", "Notes", "Created At", "Updated At"
+    ])
 
     for threat in threats:
         writer.writerow([
@@ -488,6 +697,9 @@ def export_csv():
             threat["severity"],
             threat["source"],
             threat["status"],
+            threat["country"],
+            threat["country_code"],
+            threat["isp"],
             threat["notes"],
             threat["created_at"],
             threat["updated_at"],

@@ -17,7 +17,20 @@
             <div class="nav-actions">
                 <a href="{{ url_for('search') }}" class="btn btn-outline-light btn-sm">Search</a>
                 <a href="{{ url_for('export_csv', **request.args) }}" class="btn btn-outline-light btn-sm">Export CSV</a>
-                <a href="{{ url_for('add') }}" class="btn btn-success btn-sm">Add Threat</a>
+                {% if current_user %}
+                    <a href="{{ url_for('add') }}" class="btn btn-success btn-sm">+ Add Threat</a>
+                    <div class="user-profile-badge">
+                        <span class="user-avatar">👤</span>
+                        <span class="user-name">{{ current_user.username }}</span>
+                        <span class="badge bg-secondary role-badge">{{ current_user.role }}</span>
+                        <form method="post" action="{{ url_for('logout') }}" class="d-inline ms-1">
+                            <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">Logout</button>
+                        </form>
+                    </div>
+                {% else %}
+                    <a href="{{ url_for('login') }}" class="btn btn-outline-info btn-sm">Sign In</a>
+                    <a href="{{ url_for('register') }}" class="btn btn-primary btn-sm">Register</a>
+                {% endif %}
             </div>
         </div>
     </nav>

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Register - Threat Intelligence Aggregator{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <div class="auth-card panel">
+        <div class="auth-header">
+            <span class="auth-icon">👤</span>
+            <h2>Create Analyst Account</h2>
+            <p class="subtle">Register to contribute to the threat intelligence database</p>
+        </div>
+
+        <form method="post" action="{{ url_for('register') }}" class="auth-form">
+            <div class="mb-3">
+                <label for="username" class="form-label">Username</label>
+                <input id="username" type="text" name="username" class="form-control" placeholder="Choose a username" required autofocus>
+            </div>
+
+            <div class="mb-3">
+                <label for="role" class="form-label">Role</label>
+                <select id="role" name="role" class="form-select">
+                    <option value="Analyst">SOC Threat Analyst</option>
+                    <option value="Researcher">Threat Researcher</option>
+                    <option value="Admin">System Administrator</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label for="password" class="form-label">Password</label>
+                <input id="password" type="password" name="password" class="form-control" placeholder="At least 6 characters" required>
+            </div>
+
+            <div class="mb-3">
+                <label for="confirm_password" class="form-label">Confirm Password</label>
+                <input id="confirm_password" type="password" name="confirm_password" class="form-control" placeholder="Re-enter password" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 py-2">Create Account</button>
+        </form>
+
+        <div class="auth-footer text-center mt-3">
+            <p class="subtle mb-0">Already have an account? <a href="{{ url_for('login') }}" class="link-info">Sign In</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -75,6 +75,12 @@ if user_count == 0:
 
 # Sample Threats Seeding
 sample_data = [
+    ("185.220.101.5", "Ransomware C2", "High", "AbuseIPDB", "Active", "Germany", "DE", "Host Europe GmbH", "Associated with LockBit 3.0 command and control infrastructure. Outbound beaconing detected."),
+    ("193.56.29.18", "APT Exfiltration", "High", "VirusTotal", "Active", "Russia", "RU", "Chang Way Technologies", "Exfiltrating encrypted archives from internal host 10.0.0.45. Flagged by EDR rules."),
+    ("103.251.167.20", "Phishing Portal", "Medium", "OSINT", "Active", "India", "IN", "Bhasha Telecom Services", "Hosting fake Microsoft 365 login portal targeting corporate employees."),
+    ("177.12.89.41", "Banking Botnet", "High", "Internal", "Active", "Brazil", "BR", "Claro Brasil", "Injecting malicious web forms into online banking web sessions."),
+    ("45.142.214.99", "DDoS Vector", "Medium", "AbuseIPDB", "Monitoring", "Netherlands", "NL", "IP Volume Inc", "NTP amplification vector targeting perimeter firewalls. Traffic spiked to 45 Gbps."),
+    ("114.119.130.88", "Web Shell Drop", "High", "Manual", "Active", "Singapore", "SG", "Huawei Cloud Service", "Attempted unauthorized POST requests to /upload.php trying to drop a PHP web shell."),
     ("192.168.1.10", "Malware", "High", "Internal", "Active", "Internal Network", "IN", "Private Subnet", "Suspicious internal host beaconing to unknown endpoints."),
     ("8.8.8.8", "Phishing", "Medium", "OSINT", "Monitoring", "United States", "US", "Google LLC", "Reported in a phishing infrastructure watchlist."),
     ("10.0.0.5", "Ransomware", "High", "Manual", "Active", "Internal Network", "IN", "Private Subnet", "Endpoint showed ransomware-like file activity."),
@@ -87,21 +93,23 @@ sample_data = [
     ("192.0.2.15", "Adware", "Low", "Manual", "Resolved", "United States", "US", "TEST-NET-1", "Cleaned and kept for historical reporting."),
 ]
 
-existing_count = cursor.execute("SELECT COUNT(*) FROM threats").fetchone()[0]
+# Insert missing samples if they don't exist yet
+for item in sample_data:
+    exists = cursor.execute("SELECT id FROM threats WHERE ip=?", (item[0],)).fetchone()
+    if not exists:
+        cursor.execute(
+            """
+            INSERT INTO threats(ip, threat_type, severity, source, status, country, country_code, isp, notes)
+            VALUES(?,?,?,?,?,?,?,?,?)
+            """,
+            item
+        )
 
-if existing_count == 0:
-    cursor.executemany(
-        """
-        INSERT INTO threats(ip, threat_type, severity, source, status, country, country_code, isp, notes)
-        VALUES(?,?,?,?,?,?,?,?,?)
-        """,
-        sample_data
-    )
-else:
-    # Update default values for pre-existing records if XX
-    cursor.execute("UPDATE threats SET country='United States', country_code='US', isp='Google LLC' WHERE ip='8.8.8.8' AND country_code='XX'")
-    cursor.execute("UPDATE threats SET country='Australia', country_code='AU', isp='Cloudflare, Inc.' WHERE ip='1.1.1.1' AND country_code='XX'")
-    cursor.execute("UPDATE threats SET country='United States', country_code='US', isp='Linode LLC' WHERE ip='45.33.32.1' AND country_code='XX'")
+# Update default values for pre-existing records if XX
+cursor.execute("UPDATE threats SET country='United States', country_code='US', isp='Google LLC' WHERE ip='8.8.8.8' AND country_code='XX'")
+cursor.execute("UPDATE threats SET country='Australia', country_code='AU', isp='Cloudflare, Inc.' WHERE ip='1.1.1.1' AND country_code='XX'")
+cursor.execute("UPDATE threats SET country='United States', country_code='US', isp='Linode LLC' WHERE ip='45.33.32.1' AND country_code='XX'")
+
 
 conn.commit()
 conn.close()
